@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Determinante de matrizes</title>
+	<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-900">
+	<main class="mx-auto flex min-h-screen max-w-xl items-center px-4 py-10">
+		<section class="w-full rounded-2xl bg-white p-8 shadow-sm">
+			<h1 class="text-2xl font-semibold tracking-tight">Determinante de matrizes</h1>
+			<p class="mt-2 text-sm text-slate-600">Escolha a ordem, preencha cada posição e calcule. Aceita inteiro, decimal ou fração <span class="font-medium">a/b</span>.</p>
+
+			<label class="mt-6 block text-sm font-medium" for="ordem">Ordem</label>
+			<select id="ordem" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 focus:border-slate-900 focus:outline-none">
+				<option value="3" selected>3</option>
+				<option value="4">4</option>
+				<option value="5">5</option>
+			</select>
+
+			<div id="grade" class="mt-6 grid gap-2"></div>
+			<p id="erro" class="mt-4 hidden text-sm text-red-700"></p>
+
+			<button id="calcular" type="button" class="mt-6 w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-700">
+				Calcular determinante
+			</button>
+
+			<div id="resultado" class="mt-6 hidden rounded-xl bg-slate-50 p-4 text-sm">
+				<p>Ordem: <span id="res-ordem" class="font-medium"></span></p>
+				<p class="mt-1">Método: <span id="res-metodo" class="font-medium"></span></p>
+				<p class="mt-1">Determinante: <span id="res-valor" class="font-medium"></span></p>
+			</div>
+		</section>
+	</main>
+	<script>
+		const ordemEl = document.getElementById("ordem");
+		const gradeEl = document.getElementById("grade");
+		const erroEl = document.getElementById("erro");
+		const resultadoEl = document.getElementById("resultado");
+
+		function numeroValido(texto) {
+			return /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(texto);
+		}
+
+		function validarCelula(texto) {
+			const token = texto.trim();
+			if (!token) {
+				return "Preencha todas as posições.";
+			}
+			const barras = token.split("/").length - 1;
+			if (barras > 1) {
+				return "Fração inválida: " + token;
+			}
+			if (barras === 1) {
+				const [numerador, denominador] = token.split("/");
+				if (!numeroValido(numerador) || !numeroValido(denominador)) {
+					return "Fração inválida: " + token;
+				}
+				if (Number(denominador) === 0) {
+					return "Denominador zero na fração " + token + ".";
+				}
+				return "";
+			}
+			if (!numeroValido(token)) {
+				return "Valor inválido: " + token;
+			}
+			return "";
+		}
+
+		function mostrarErro(mensagem) {
+			erroEl.textContent = mensagem;
+			erroEl.classList.toggle("hidden", !mensagem);
+			if (mensagem) {
+				resultadoEl.classList.add("hidden");
+			}
+		}
+
+		function montarGrade() {
+			const ordem = Number(ordemEl.value);
+			gradeEl.style.gridTemplateColumns = "repeat(" + ordem + ", minmax(0, 1fr))";
+			gradeEl.replaceChildren();
+			for (let i = 0; i < ordem; i++) {
+				for (let j = 0; j < ordem; j++) {
+					const input = document.createElement("input");
+					input.type = "text";
+					input.inputMode = "decimal";
+					input.autocomplete = "off";
+					input.setAttribute("aria-label", "Linha " + (i + 1) + ", coluna " + (j + 1));
+					input.dataset.linha = String(i);
+					input.dataset.coluna = String(j);
+					input.className = "w-full rounded-lg border border-slate-300 px-2 py-2 text-center focus:border-slate-900 focus:outline-none";
+					gradeEl.appendChild(input);
+				}
+			}
+			mostrarErro("");
+			resultadoEl.classList.add("hidden");
+		}
+
+		ordemEl.addEventListener("change", montarGrade);
+		montarGrade();
+
+		document.getElementById("calcular").addEventListener("click", async () => {
+			const ordem = Number(ordemEl.value);
+			const valores = Array.from({ length: ordem }, () => Array(ordem).fill(""));
+			const inputs = gradeEl.querySelectorAll("input");
+			let mensagem = "";
+			inputs.forEach((input) => {
+				input.classList.remove("border-red-500");
+				const texto = input.value.trim();
+				const falha = validarCelula(texto);
+				if (falha && !mensagem) {
+					mensagem = falha;
+				}
+				if (falha) {
+					input.classList.add("border-red-500");
+				}
+				valores[Number(input.dataset.linha)][Number(input.dataset.coluna)] = texto;
+			});
+			if (mensagem) {
+				mostrarErro(mensagem);
+				return;
+			}
+			mostrarErro("");
+			try {
+				const resposta = await fetch("/api/determinantes", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ valores })
+				});
+				const corpo = await resposta.json();
+				if (!resposta.ok) {
+					mostrarErro(corpo.mensagem || "Não foi possível calcular o determinante.");
+					return;
+				}
+				document.getElementById("res-ordem").textContent = corpo.ordem;
+				document.getElementById("res-metodo").textContent = corpo.metodo;
+				document.getElementById("res-valor").textContent = corpo.determinante;
+				resultadoEl.classList.remove("hidden");
+			} catch (e) {
+				mostrarErro("Não foi possível falar com o servidor.");
+			}
+		});
+	</script>
+</body>
+</html>

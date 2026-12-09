@@ -1,0 +1,3 @@
+ordem=5
+metodo=TEOREMA_DE_LAPLACE
+determinante=120

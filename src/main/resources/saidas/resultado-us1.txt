@@ -1,0 +1,3 @@
+ordem=3
+metodo=REGRA_DE_SARRUS
+determinante=2
